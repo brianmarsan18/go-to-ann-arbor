@@ -4,6 +4,7 @@ import {
   BLOCKS,
   LANDMARKS,
   LANDMARK_SITES,
+  EXHIBIT_A_START,
   TOWN_BOUNDS,
   CITY_LIMITS,
   inTown,
@@ -75,6 +76,9 @@ live.dispose(() => { LAYERS = null; FOOTPRINTS = null; });
 // World frame: 1 unit = 1 m, x = east, z = south. Both maps face true north.
 
 const FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const EXHIBIT_PIN_RADIUS = 8;
+const EXHIBIT_PIN_LABEL = 'Exhibit A · Heist start';
+const EXHIBIT_PIN_FONT = `700 12px ${FONT}`;
 const MIN_ZOOM = 0.015; // full map, pixels per metre: the whole town and the country around it
 const MAX_ZOOM = 3.0; // single lots
 const RADAR_SCALE = 0.32; // radar pixels per metre on the ground (zooms out with altitude)
@@ -475,6 +479,23 @@ function drawDot(ctx, x, y, color, r = 2.6) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawExhibitSign(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.lineTo(x + r, y);
+  ctx.lineTo(x, y + r);
+  ctx.lineTo(x - r, y);
+  ctx.closePath();
+  ctx.strokeStyle = MAP.halo;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = MAP.route;
+  ctx.fill();
+  ctx.fillStyle = '#19160b';
+  ctx.fillRect(x - 0.8, y - r * 0.48, 1.6, r * 0.53);
+  ctx.fillRect(x - 0.8, y + r * 0.19, 1.6, 1.6);
 }
 
 function drawWorkSign(ctx, x, y, r) {
@@ -907,9 +928,9 @@ class CityMapSystem {
 
         if (this.cursor.on) this.showCursor(false);
         if (mx >= 0 && mx <= rect.width && my >= 0 && my <= rect.height) {
-          const wPos = this.screenToWorld(mx, my, rect.width, rect.height);
           if (this.elHoverInfo) {
-            this.elHoverInfo.textContent = `${getLocationLabel(wPos.x, wPos.z)} · Click to teleport here · Right-click to set a route`;
+            const place = this.mapPlaceAt(mx, my, rect.width, rect.height);
+            this.elHoverInfo.textContent = `${place} · Click to teleport here · Right-click to set a route`;
             delete this.elHoverInfo.dataset.place;
           }
         }
@@ -944,8 +965,7 @@ class CityMapSystem {
         const rect = this.fullCanvas.getBoundingClientRect();
         const mx = e.clientX - rect.left, my = e.clientY - rect.top;
         if (this.overviewHit(mx, my)) return;
-        const wPos = this.clampToTown(this.screenToWorld(mx, my, rect.width, rect.height));
-        this.waypoint = { x: wPos.x, z: wPos.z, name: getLocationLabel(wPos.x, wPos.z) };
+        this.waypoint = this.waypointAt(mx, my, rect.width, rect.height);
         this.renderFullMap();
       });
 
@@ -1082,17 +1102,22 @@ class CityMapSystem {
 
   // Teleports to a point on the full map, clearing any GPS route (you're there)
   teleportAt(mx, my, w, h) {
-    let wPos = this.clampToTown(this.screenToWorld(mx, my, w, h));
+    this.waypoint = null;
+    const point = this.screenToWorld(mx, my, w, h);
+    if (this.onExhibitPin(point)) {
+      this.goTo({ ...EXHIBIT_A_START, key: EXHIBIT_A_START.id });
+      return;
+    }
+    let wPos = this.clampToTown(point);
     // a fishing spot's sign tapped: right onto the spot (main.js stands you there on foot, facing the water)
     const r = 12 / this.viewZoom;
     let spot = null, best = r;
     for (const l of LANDMARKS) {
       if (l.art !== 'fish') continue;
-      const d = Math.hypot(l.x - (this.viewCenterX + (mx - w * 0.5) / this.viewZoom), l.z - (this.viewCenterZ + (my - h * 0.5) / this.viewZoom));
+      const d = Math.hypot(l.x - point.x, l.z - point.z);
       if (d < best) { best = d; spot = l; }
     }
     if (spot) wPos = { x: spot.x, z: spot.z };
-    this.waypoint = null;
     if (this.onTeleport) this.onTeleport(wPos.x, wPos.z);
     this.renderFullMap();
   }
@@ -1148,8 +1173,7 @@ class CityMapSystem {
     }
     if (this.elCursor) this.elCursor.style.transform = `translate(${c.x}px, ${c.y}px)`;
     if (mark && !this.overviewHit(c.x, c.y)) {
-      const wPos = this.clampToTown(this.screenToWorld(c.x, c.y, w, h));
-      this.waypoint = { x: wPos.x, z: wPos.z, name: getLocationLabel(wPos.x, wPos.z) };
+      this.waypoint = this.waypointAt(c.x, c.y, w, h);
       changed = true;
     } else if (clear && this.waypoint) {
       this.waypoint = null;
@@ -1167,8 +1191,7 @@ class CityMapSystem {
       }
     }
     if (changed) this.queueFullMap();
-    const at = this.screenToWorld(c.x, c.y, w, h);
-    this.cursorPlace = getLocationLabel(at.x, at.z);
+    this.cursorPlace = this.mapPlaceAt(c.x, c.y, w, h);
     this.drawCursorHint();
   }
 
@@ -1253,7 +1276,7 @@ class CityMapSystem {
         this.cursor.y = h * 0.5;
         this.showCursor(true);
         if (this.elCursor) this.elCursor.style.transform = `translate(${this.cursor.x}px, ${this.cursor.y}px)`;
-        this.cursorPlace = getLocationLabel(this.viewCenterX, this.viewCenterZ);
+        this.cursorPlace = this.mapPlaceAt(this.cursor.x, this.cursor.y, w, h);
         this.drawCursorHint(true);
       } else if (this.elHoverInfo) {
         this.elHoverInfo.textContent = this.hoverDefault;
@@ -1286,6 +1309,36 @@ class CityMapSystem {
       x: this.viewCenterX + (sx - width * 0.5) / this.viewZoom,
       z: this.viewCenterZ + (sy - height * 0.5) / this.viewZoom
     };
+  }
+
+  exhibitLabelWidth(ctx) {
+    ctx.save();
+    ctx.font = EXHIBIT_PIN_FONT;
+    const width = this.textWidth(ctx, EXHIBIT_PIN_LABEL);
+    ctx.restore();
+    return width;
+  }
+
+  onExhibitPin(point) {
+    const dx = (point.x - EXHIBIT_A_START.x) * this.viewZoom;
+    const dy = (point.z - EXHIBIT_A_START.z) * this.viewZoom;
+    const hitRadius = EXHIBIT_PIN_RADIUS + 6;
+    const labelWidth = this.fullCtx ? this.exhibitLabelWidth(this.fullCtx) : 0;
+    return Math.abs(dy) <= hitRadius && dx >= -hitRadius && dx <= hitRadius + labelWidth;
+  }
+
+  mapPlaceAt(mx, my, w, h) {
+    const point = this.screenToWorld(mx, my, w, h);
+    return this.onExhibitPin(point) ? EXHIBIT_PIN_LABEL : getLocationLabel(point.x, point.z);
+  }
+
+  waypointAt(mx, my, w, h) {
+    const point = this.screenToWorld(mx, my, w, h);
+    if (this.onExhibitPin(point)) {
+      return { x: EXHIBIT_A_START.x, z: EXHIBIT_A_START.z, name: EXHIBIT_PIN_LABEL };
+    }
+    const { x, z } = this.clampToTown(point);
+    return { x, z, name: getLocationLabel(x, z) };
   }
 
   // Teleports land in town: inside its edge at that latitude
@@ -1706,6 +1759,7 @@ class CityMapSystem {
       const lx = toX(lm.x);
       const ly = toY(lm.z);
       if (Math.abs(lx) < w * 0.48 && Math.abs(ly) < h * 0.48) {
+        if (lm === EXHIBIT_A_START) { drawExhibitSign(ctx, lx, ly, 5); continue; }
         if (lm.art === 'tree') { drawTreeSign(ctx, lx, ly, 5); continue; }
         if (lm.art === 'golf') { drawGolfSign(ctx, lx, ly, 6); continue; }
         if (lm.art === 'fish') { drawFishSign(ctx, lx, ly, 5); continue; }
@@ -1861,6 +1915,19 @@ class CityMapSystem {
     if (this.pursuer) drawPolice(ctx, toX(this.pursuer.x), toY(this.pursuer.z), 5);
     if (this.policeHeli) drawPoliceHeli(ctx, toX(this.policeHeli.x), toY(this.policeHeli.z), 6);
 
+    const exhibitX = toX(EXHIBIT_A_START.x), exhibitY = toY(EXHIBIT_A_START.z);
+    if (Math.abs(exhibitX) <= w * 0.5 && Math.abs(exhibitY) <= h * 0.5) {
+      drawExhibitSign(ctx, exhibitX, exhibitY, EXHIBIT_PIN_RADIUS);
+      const labelX = exhibitX + EXHIBIT_PIN_RADIUS + 6;
+      ctx.font = EXHIBIT_PIN_FONT;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = MAP.halo;
+      ctx.lineWidth = 4;
+      ctx.strokeText(EXHIBIT_PIN_LABEL, labelX, exhibitY);
+      ctx.fillStyle = MAP.route;
+      ctx.fillText(EXHIBIT_PIN_LABEL, labelX, exhibitY);
+    }
 
     // Live Player Blip & Heading Arrow, with a slow pulse to find it at a glance
     const px = toX(ent.position.x);
@@ -2001,6 +2068,7 @@ class CityMapSystem {
     // (the champion trees' badges show at every zoom, their names only zoomed in)
     const ordered = [...LANDMARKS.filter((l) => !l.art), ...LANDMARKS.filter((l) => l.art && (s >= 0.6 || l.art === 'tree' || l.art === 'golf' || l.art === 'fish'))];
     for (const lm of ordered) {
+      if (lm === EXHIBIT_A_START) continue;
       const lx = toX(lm.x);
       const ly = toY(lm.z);
       if (Math.abs(lx) > w * 0.48 || Math.abs(ly) > h * 0.48) continue;

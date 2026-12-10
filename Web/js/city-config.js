@@ -1,3 +1,4 @@
+import { QUAD } from './exhibit-a-floor.js';
 import { ROUNDABOUTS } from './roundabout-data.js';
 import { historicDistrictAt, neighborhoodAt } from './districts.js';
 import { GEO } from './city-geodata.js';
@@ -426,6 +427,14 @@ LANDMARKS.push({ id: 'gandy', name: 'The Gandy Dancer', short: 'Gandy Dancer', x
 LANDMARKS.push({ id: 'graffiti', name: 'Graffiti Alley', short: 'Graffiti Alley', x: 487, z: 12, district: districtLabel(districtAt(487, 12)) });
 // Huron High School on Fuller Rd (by the city survey's outline: OpenStreetMap's point for it sits off the building)
 LANDMARKS.push({ id: 'huron', name: 'Huron High School', short: 'Huron High', x: 3746, z: -205, district: districtLabel(districtAt(3746, -205)) });
+const EXHIBIT_A_START = {
+  id: 'exhibita',
+  name: 'Exhibit A Heist · Hutchins Hall · Law Quad',
+  short: 'Exhibit A',
+  ...QUAD,
+  district: districtLabel(districtAt(QUAD.x, QUAD.z))
+};
+LANDMARKS.push(EXHIBIT_A_START);
 // Places modelled on their own that the map and Teleport didn't name: Nickels Arcade's passage (more-landmarks.js),
 // Atomic Object on Ashley at Ann (more-landmarks.js), the West Park Band Shell (band-shell.js), the Ann Arbor
 // Skatepark in Veterans Memorial Park (skate-park.js) and the Municipal Airport's FBO by its apron (airport.js)
@@ -460,6 +469,7 @@ for (const { name, holes } of [{ name: 'Huron Hills Golf Course', holes: GOLF_HO
 const view = (x, z, tx, tz, lookUp = 0) => ({ x, z, heading: Math.atan2(tx - x, tz - z), lookUp });
 const TELEPORT_LOCATIONS = {
   mainst: { x: -19.2, z: 112, heading: Math.PI }, // Main St between William and Liberty, looking north up Main
+  exhibita: { ...view(QUAD.x, QUAD.z - 2.3, QUAD.x, QUAD.z), foot: true },
   diag: view(846, 284, 838, 380, 0), // the Diag, looking north up the walk to the block M and the Graduate Library
   stadium: view(-175, 1450, -29, 1529, 3), // Michigan Stadium from the west
   burton: view(866, -2, 799, 22, 4), // Burton Tower from the east, looking up at the clock
@@ -719,6 +729,7 @@ export {
   ROADS,
   LANDMARKS,
   LANDMARK_SITES,
+  EXHIBIT_A_START,
   TELEPORT_LOCATIONS,
   TOWN_BOUNDS,
   inTown,

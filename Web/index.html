@@ -143,6 +143,24 @@
   <!-- 3D WebGPU Viewport Container -->
   <main id="canvas-container" aria-label="3D Interactive Go To Ann Arbor Viewport"></main>
 
+  <section id="exhibit-a-intro" aria-label="Exhibit A opening" hidden>
+    <p class="exhibit-intro-title" aria-hidden="true">Exhibit A</p>
+    <div class="exhibit-intro-bottom">
+      <div class="exhibit-intro-caption" aria-live="polite" aria-atomic="true">
+        <p data-location></p>
+        <h2></h2>
+        <p data-dialogue></p>
+      </div>
+      <button type="button" data-skip>Skip intro</button>
+    </div>
+  </section>
+
+  <aside id="exhibit-a" aria-label="Exhibit A mission" hidden>
+    <small></small><strong aria-live="polite"></strong><p></p>
+    <label data-alert hidden>Faculty suspicion <meter min="0" max="1" value="0"></meter></label>
+    <div><button type="button" data-action hidden></button><button type="button" data-quit hidden>Leave mission</button></div>
+  </aside>
+
   <!-- Top-Left: where the player is (the neighbourhood or place, and the street-name signs) -->
   <header class="hud hud-top-left">
     <div id="hud-location" class="location" aria-live="off"></div>
@@ -220,6 +238,7 @@
     <button id="tp-kerrytown" class="pop-item tp-btn" data-teleport="kerrytown" type="button"><span class="pop-name">Kerrytown</span><span class="pop-sub">N Fifth Ave · Farmers Market</span></button>
     <button id="tp-market" class="pop-item tp-btn" data-teleport="market" type="button"><span class="pop-name">Farmers Market</span><span class="pop-sub">Detroit St · Kerrytown</span></button>
     <div class="pop-title">Central Campus</div>
+    <button id="tp-exhibita" class="pop-item tp-btn" data-teleport="exhibita" type="button"><span class="pop-name">Exhibit A</span><span class="pop-sub">Law Quad · Stealth mission</span></button>
     <button id="tp-diag" class="pop-item tp-btn" data-teleport="diag" type="button"><span class="pop-name">The Diag</span><span class="pop-sub">Central Campus</span></button>
     <button id="tp-burton" class="pop-item tp-btn" data-teleport="burton" type="button"><span class="pop-name">Burton Memorial Tower</span><span class="pop-sub">N University Ave · Central Campus</span></button>
     <button id="tp-hill" class="pop-item tp-btn" data-teleport="hill" type="button"><span class="pop-name">Hill Auditorium</span><span class="pop-sub">N University Ave · Central Campus</span></button>

@@ -43,6 +43,7 @@ import { gpuOnly, releaseUploaded, useRenderer } from './gpu-only.js';
 import { multiRange, setMultiRangeRenderer } from './multi-range.js';
 import { TIER, XBOX, QUALITY_CHOOSABLE, qualityChoice, setQualityChoice } from './device-tier.js';
 import { FILLS, fillWindow, stageSize, RENDER_SCALE } from './stage.js';
+import { ExhibitA } from './exhibit-a.js';
 import { GolfPlay } from './golf-play.js';
 import { FishingPlay } from './fishing-play.js';
 import { GamepadControls } from './gamepad-controls.js';
@@ -1235,6 +1236,7 @@ async function initApp() {
   if (keptCamera.far !== (TIER.far || 60000)) { keptCamera.far = TIER.far || 60000; keptCamera.updateProjectionMatrix(); }
   const cameraSystem = new CameraSystem(renderer.domElement, controllerManager, keptCamera);
   // golf on the courses: from a tee on foot, Play golf (golf-play.js)
+  const exhibit = new ExhibitA(scene, controllerManager, cameraSystem);
   const golf = new GolfPlay({ scene, cm: controllerManager, cameraSystem, notice: (t, secs) => showNotice(t, secs),
     soundOn: () => audioSystem.enabled, onChange: () => { getInWords = getInNow(); renderControlHints(controllerManager.activeMode); touchControls.setGetOutWords(getInWords || 'Get in'); } });
   // fishing at the town's fishing spots: from one on foot, Fish (fishing-play.js)
@@ -1691,6 +1693,8 @@ async function initApp() {
   function getInNow() {
     const cm = controllerManager, p = cm.entities.person;
     if (cm.activeMode !== 'person' || p.fallen || p.chute) return '';
+    const missionAction = exhibit.prompt();
+    if (missionAction || exhibit.inside) return missionAction;
     if (p.onBus) return 'Get off';
     if (golf.active) return 'Stop golfing';
     if (fishing.active) return 'Stop fishing';
@@ -1893,6 +1897,7 @@ async function initApp() {
     const p = cm.entities.person;
     // a round of golf or a line in the water ended now, not left to end on its own a frame later (and its saved round
     // with it)
+    exhibit.reset();
     if (golf.active) golf.quit();
     if (fishing.active) fishing.quit();
     p.fallen = null;
@@ -2158,6 +2163,7 @@ async function initApp() {
     // a bus: on at a stop, where its driver waits for the player, and off at the next one
     const p = cm.entities.person;
     // golf: from a tee, a round; while playing, stopped
+    if (was === 'person' && exhibit.interact()) return;
     if (was === 'person' && golf.active) { golf.quit(); return; }
     if (was === 'person' && fishing.active) { fishing.quit(); return; }
     if (was === 'person' && !p.sitting && !p.swing && !p.fallen && !p.chute && !p.onBus) {
@@ -2901,6 +2907,7 @@ async function initApp() {
   // the landmark last teleported to, and where the player landed for it (the teleport buttons, below)
   let arrival = null;
   function teleportTo(x, z, heading = Math.PI, lookUp) {
+    if (exhibit.phase !== 'idle') exhibit.reset();
     arrival = null;
     endChampionFlyover();
     const destination = controllerManager.teleportActiveTo(x, z, heading);
@@ -3506,6 +3513,7 @@ async function initApp() {
     if (!mapSystem.isFullMapOpen) championPad(f.pads[0]);
     gamepadControls.supply(f.pads[0]);
     gamepadControls.update(dt);
+    exhibit.update(dt, cameraSystem.camera, (stage.w / stage.h) * (split.drawn ? 0.5 : 1), mapSystem.isFullMapOpen);
     golf.update(dt);
     fishing.update(dt);
     // the playground swings: those ridden or still swinging, and the empty ones near a player swaying in the wind
@@ -3792,7 +3800,7 @@ async function initApp() {
       // rain or snow, murk under the river, airport and livery; the first player's come back with the next frame
       const cam2 = split.second.camera;
       split.view.render([
-        { scene, camera: cameraSystem.camera },
+        exhibit.inside ? exhibit.floor : { scene, camera: cameraSystem.camera },
         { scene, camera: cam2, before: () => {
           updateSceneCulling(cam2.position);
           moonPart.made.update(cam2);
@@ -3805,7 +3813,8 @@ async function initApp() {
       ]);
       moonPart.made.update(cameraSystem.camera);
       starsPart.made.update(cameraSystem.camera, starsAt(cameraSystem.camera));
-    } else renderPipeline.render();
+    } else if (exhibit.inside) renderer.render(exhibit.floor.scene, exhibit.floor.camera);
+    else renderPipeline.render();
     gpuTime.end();
     mark('render');
     prof.n++;
@@ -4026,7 +4035,7 @@ async function initApp() {
     // What this run made that no part keeps goes with it: the map and the camera system are made afresh by the next.
     // (the sound too: the next run makes its own, and this one's left playing would layer under it, frozen, a voice
     // more each run, until the browser runs out and the sound cuts out)
-    dispose() { stopFilling?.(); audioSystem.dispose(); golf.dispose(); fishing.dispose(); groundShade.group.removeFromParent(); groundShade.dispose(); split.second?.dispose(); split.view?.dispose(); document.body.classList.remove('split');
+    dispose() { stopFilling?.(); audioSystem.dispose(); exhibit.dispose(); golf.dispose(); fishing.dispose(); groundShade.group.removeFromParent(); groundShade.dispose(); split.second?.dispose(); split.view?.dispose(); document.body.classList.remove('split');
       cameraSystem.release(); mapSystem.release(); renderPipeline.dispose(); colorGrade.dispose(); ssrPass?.dispose(); aoPass?.dispose(); scenePass.dispose(); } });
   container.appendChild(renderer.domElement);
 }

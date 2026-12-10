@@ -1,3 +1,4 @@
+import { walkPedestrian, jumpPedestrian } from './pedestrian-motion.js';
 import { BIKE_OFF_DV, carBikeGroup, bikeOnCar } from './car-bikes.js';
 import { carCargoGroup } from './car-cargo.js';
 import { carDecorGroup, TREE_OFF_DV } from './holidays.js';
@@ -3964,6 +3965,7 @@ class ThirdPersonControllerManager {
   updatePerson(dt) {
     if (dt <= 0) return;
     const p = this.entities.person;
+    if (p.inHutchins) { p.speed = p.verticalVel = 0; return; }
     // lined up over a golf ball (golf-play.js places and poses them)
     if (p.golf || p.fishing) { p.speed = p.verticalVel = 0; p.grounded = true; return; }
     if (p.sitting) {
@@ -4012,22 +4014,7 @@ class ThirdPersonControllerManager {
     }
     // in water over their head they swim: slower, turning slower, held at the surface; out where it's shallow again
     const swimming = !!p.swimming;
-    const maxSpeed = swimming ? 2.6 : 8.2;
-    const turnRate = swimming ? 1.7 : 2.6;
-
-    let targetSpeed = 0;
-    if (this.keys.forward) targetSpeed = maxSpeed * this.keys.forward;
-    else if (this.keys.backward) targetSpeed = -maxSpeed * 0.65 * this.keys.backward;
-
-    if (this.keys.left) p.heading += turnRate * dt * this.keys.left;
-    if (this.keys.right) p.heading -= turnRate * dt * this.keys.right;
-
-    const accelerating = Math.abs(targetSpeed) > Math.abs(p.speed) && p.speed * targetSpeed >= 0;
-    const acceleration = accelerating ? 5.5 * Math.abs(targetSpeed) / maxSpeed : 12;
-    // flying off a swing (leaveSwing), they carry its speed until they land
-    if (p.launched && !p.jumping) p.launched = false;
-    if (!p.launched) p.speed += Math.max(-acceleration * dt, Math.min(acceleration * dt, targetSpeed - p.speed));
-
+    walkPedestrian(p, this.keys, dt, swimming);
     const prevX = p.position.x;
     const prevZ = p.position.z;
     p.prevX = prevX;
@@ -4065,40 +4052,7 @@ class ThirdPersonControllerManager {
       return;
     }
     if (swimming) { p.swimming = false; p.position.y = Math.max(p.position.y, groundY); log('[swim] the player stood up in the shallows'); }
-    const JumpLeadTime = 0.085;
-    // on their feet (within the step the fall below allows for: running down a hill the body trails the ground a
-    // little, eased down to it)
-    if (this.keys.up && p.position.y <= groundY + 0.3 && !p.jumping && !(p.jumpPrep > 0)) {
-      p.jumpPrep = JumpLeadTime;
-    }
-    if (p.jumpPrep > 0) {
-      p.jumpPrep = Math.max(0, p.jumpPrep - dt);
-      p.position.y += (groundY - p.position.y) * (1 - Math.exp(-dt * 18));
-      if (Math.abs(groundY - p.position.y) < 1e-3) p.position.y = groundY;
-      if (p.jumpPrep === 0) {
-        p.verticalVel = 5.2;
-        p.jumping = true;
-      }
-    }
-    if (p.jumping || p.position.y > groundY + 0.3) {
-      if (p.position.y > groundY + 0.3) {
-        p.jumping = true;
-        p.jumpPrep = 0;
-      }
-      p.verticalVel -= 14.5 * dt;
-      p.position.y += p.verticalVel * dt;
-      if (p.position.y <= groundY) {
-        p.position.y = groundY;
-        p.verticalVel = 0;
-        p.jumping = false;
-      }
-    } else if (!(p.jumpPrep > 0)) {
-      // Stepping up or down ordinary 0.22 m curbs stays grounded so the IK footsteps carry the body smoothly
-      p.position.y += (groundY - p.position.y) * (1 - Math.exp(-dt * 18));
-      if (Math.abs(groundY - p.position.y) < 1e-3) p.position.y = groundY;
-      p.verticalVel = 0;
-      p.jumping = false;
-    }
+    jumpPedestrian(p, this.keys, dt, groundY);
     this.groundShadow(p, groundY);
     p.grounded = !p.jumping && !(p.jumpPrep > 0);
   }
