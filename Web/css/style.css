@@ -1844,8 +1844,6 @@ body.hud-minimized .hud-bottom-left:has(#wanted-stars.show) > :not(#wanted-stars
 #exhibit-a button { margin:8px 7px 0 0; padding:6px 9px; border:0; border-radius:4px; font:600 12px system-ui; cursor:pointer; }
 #exhibit-a [data-action] { background:#ffcf56; color:#292517; }
 #exhibit-a [data-quit] { color:#e0e9e3; background:#ffffff16; }
-#exhibit-a meter { display:block; width:100%; height:11px; margin-top:7px; accent-color:#ed955d; }
-#exhibit-a[data-card="caught"] { border-color:#f08a70; }
 body.in-hutchins .hud-top-left, body.in-hutchins .hud-bottom-left,
 body.in-hutchins .hud-bottom-right, body.in-hutchins .hud-bottom-center { visibility:hidden; }
 body.in-hutchins #exhibit-a { top:max(12px,env(safe-area-inset-top)); }
@@ -1861,8 +1859,158 @@ body[data-input="controller"] #exhibit-a [data-action]::before { content: 'X'; }
   body.in-hutchins #exhibit-a { left:auto; right:var(--edge); top:calc(var(--edge) + 69px); }
 }
 
-#exhibit-a [data-alert]:not([hidden]) { display:block; margin-top:8px; font:600 10px/1.3 system-ui; color:#ecd3a1; }
-#exhibit-a [data-alert] meter { margin-top:2px; }
+/* The round controls the animation clock so opening the map pauses the entire caught beat. */
+#exhibit-a-caught {
+  position: fixed;
+  inset: 0;
+  z-index: 13;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  text-align: center;
+  color: #fff9e8;
+  animation: exhibit-caught-screen var(--caught-duration) var(--caught-delay) linear both paused;
+}
+#exhibit-a-caught[hidden] { display: none; }
+body.split #exhibit-a-caught { right: 50%; }
+#exhibit-a-caught > div {
+  max-width: calc(100% - 32px);
+  padding: 12px clamp(12px, 4vw, 40px) 16px;
+  background: #241815f0;
+  border-top: 3px solid #f08a70;
+  box-shadow: 0 6px 30px #0008;
+  animation: exhibit-caught-title var(--caught-duration) var(--caught-delay) ease-out both paused;
+}
+#exhibit-a-caught strong { display: block; font: bold clamp(29px, 7vw, 74px)/1 Georgia, serif; }
+#exhibit-a-caught p { margin: 7px 0 0; font: 14px/1.3 system-ui, sans-serif; }
+@keyframes exhibit-caught-screen {
+  0% { box-shadow: inset 0 0 16vmin 4vmin #98222570; background: #2f101014; }
+  13% { box-shadow: inset 0 0 19vmin 8vmin #b12529c0; background: #2f10104d; }
+  62% { box-shadow: inset 0 0 16vmin 4vmin #98222570; background: #2013114d; }
+  100% { box-shadow: inset 0 0 16vmin 4vmin #98222500; background: #151110; }
+}
+@keyframes exhibit-caught-title {
+  0% { opacity: .65; transform: scale(.88); }
+  16% { opacity: 1; transform: scale(1.04); }
+  33%, 100% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #exhibit-a-caught { animation: none; background: #20131175; }
+  #exhibit-a-caught > div { animation: none; }
+}
+
+/* The handoff reveals the answer in the maize envelope from the evidence table. */
+#exhibit-a-complete {
+  position: fixed;
+  inset: 0;
+  z-index: 13;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  text-align: center;
+  color: #fff6df;
+  background: radial-gradient(ellipse at center, #142738a8, #0d1c2be8);
+  animation: exhibit-complete-fade var(--complete-duration) var(--complete-delay) linear both paused;
+}
+#exhibit-a-complete[hidden] { display: none; }
+body.split #exhibit-a-complete { right: 50%; }
+.exhibit-complete-card {
+  container-type: inline-size;
+  width: min(calc(100% - 24px), 39rem);
+  animation: exhibit-complete-arrive var(--complete-duration) var(--complete-delay) ease-out both paused;
+}
+.exhibit-complete-name {
+  margin: 0 0 6px;
+  color: #ffcf58;
+  font: 700 12px/1.2 system-ui, sans-serif;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+.exhibit-complete-card h2 {
+  margin: 0;
+  font: bold clamp(1.45rem, min(12cqi, 10svh), 4rem)/.98 Georgia, serif;
+  text-shadow: 0 3px 18px #081522b3;
+}
+.exhibit-complete-envelope {
+  container-type: inline-size;
+  position: relative;
+  width: min(90%, 20rem, 60svh);
+  aspect-ratio: 2 / 1;
+  margin: min(33cqi, 22svh, 7.6rem) auto 0;
+  border-radius: 5px;
+  background: #ad7621;
+  box-shadow: 0 10px 34px #0914219c;
+}
+.exhibit-complete-envelope::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background: linear-gradient(24deg, #e0a334, #ffcd59 60%, #f5ba45);
+  clip-path: polygon(0 0, 50% 57%, 100% 0, 100% 100%, 0 100%);
+}
+.exhibit-complete-flap {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 63%;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(#ffda76, #e7a434);
+  clip-path: polygon(0 0, 100% 0, 52% 96%, 48% 96%);
+  transform-origin: top;
+  animation: exhibit-complete-open var(--complete-duration) var(--complete-delay) ease-in-out both paused;
+}
+.exhibit-complete-answer {
+  position: absolute;
+  inset: 6% 6% 7%;
+  z-index: 1;
+  padding: 6cqi 3cqi 0;
+  box-sizing: border-box;
+  border: 1px solid #e3d4b5;
+  background: #fff6df;
+  color: #1c2c39;
+  box-shadow: 0 3px 12px #36280b5c;
+  transform: translateY(-80%);
+  animation: exhibit-complete-reveal var(--complete-duration) var(--complete-delay) ease-out both paused;
+}
+.exhibit-complete-answer p {
+  margin: 0 0 .35em;
+  color: #69563a;
+  font: 700 clamp(.6rem, 3.7cqi, .75rem)/1.15 system-ui, sans-serif;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.exhibit-complete-answer strong {
+  font: bold clamp(.75rem, 11cqi, 2.45rem)/1 Georgia, serif;
+  white-space: nowrap;
+}
+@keyframes exhibit-complete-fade {
+  0%, 100% { opacity: 0; }
+  9%, 88% { opacity: 1; }
+}
+@keyframes exhibit-complete-arrive {
+  0% { transform: translateY(12px); }
+  14%, 100% { transform: translateY(0); }
+}
+@keyframes exhibit-complete-open {
+  0%, 17% { z-index: 3; transform: rotateX(0); }
+  27% { z-index: 0; transform: rotateX(90deg); }
+  36%, 100% { z-index: 0; transform: rotateX(174deg); }
+}
+@keyframes exhibit-complete-reveal {
+  0%, 30% { visibility: hidden; transform: translateY(0); }
+  50%, 100% { visibility: visible; transform: translateY(-80%); }
+}
+@keyframes exhibit-complete-reveal-still {
+  0%, 32% { visibility: hidden; opacity: 0; }
+  45%, 100% { visibility: visible; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exhibit-complete-card, .exhibit-complete-flap { animation: none; }
+  .exhibit-complete-flap { transform: rotateX(174deg); }
+  .exhibit-complete-answer { animation-name: exhibit-complete-reveal-still; }
+}
 
 /* Letterbox the first visit while leaving the playable floor in view. */
 #exhibit-a-intro {

@@ -1,17 +1,16 @@
-import { QUAD, HALL, newRound, stepRound, floorAction } from './exhibit-a-floor.js';
+import { QUAD, HALL, CAUGHT_DURATION, newRound, stepRound, floorAction } from './exhibit-a-floor.js';
 import { streetMarker, makeFloor, disposeScene } from './exhibit-a-scene.js';
 import { ExhibitAIntro } from './exhibit-a-intro.js';
 import { groundHeight } from './terrain.js';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+const COMPLETE_DURATION = 4.5;
 const copy = {
   idle: ['Law Quad', 'Meet your teammate', 'Step into the maize ring to start the mock-trial heist.'],
   approach: ['Team briefing', 'Enter Hutchins Hall', '“Meet me back here with the exam envelope. The professors are in on it.” Follow the Hutchins Hall sign.'],
-  find: ['Hutchins Hall  /  First floor', 'Lift the maize envelope', 'Find Classroom 100. Use the high-backed benches when the lecturer turns.'],
+  find: ['Hutchins Hall  /  First floor', 'Lift the maize envelope', 'Find Classroom 100. Stay out of the orange sightlines and use the benches for cover.'],
   escape: ['Hutchins Hall  /  First floor', 'Get back to the Quad', 'Take the envelope to the green ring at the east end of the corridor.'],
-  handoff: ['Law Quad', 'Find your teammate', 'Hand over the sealed envelope at the maize ring.'],
-  caught: ['Objection sustained', 'Spotted by faculty', 'Back to the doorway for another try.'],
-  won: ['Mission passed', 'Exhibit A', 'You open the answer key together. One line. “It depends.”']
+  handoff: ['Law Quad', 'Find your teammate', 'Hand over the sealed envelope at the maize ring.']
 };
 
 export class ExhibitA {
@@ -21,8 +20,10 @@ export class ExhibitA {
     this.contact=streetMarker(scene,QUAD,groundHeight(QUAD.x,QUAD.z)+0.19,'EXHIBIT A',true);
     this.door=streetMarker(scene,HALL,groundHeight(HALL.x,HALL.z)+0.19,'HUTCHINS HALL',false);
     this.hud=document.getElementById('exhibit-a');
-    this.alertLabel = this.hud.querySelector('[data-alert]');
-    this.meter = this.alertLabel.querySelector('meter');
+    this.caughtOverlay = document.getElementById('exhibit-a-caught');
+    this.caughtOverlay.style.setProperty('--caught-duration', `${CAUGHT_DURATION}s`);
+    this.completeOverlay = document.getElementById('exhibit-a-complete');
+    this.completeOverlay.style.setProperty('--complete-duration', `${COMPLETE_DURATION}s`);
     this.actionButton=this.hud.querySelector('button[data-action]');
     this.quitButton=this.hud.querySelector('button[data-quit]');
     this.actionButton.onclick=()=>this.interact();
@@ -36,6 +37,8 @@ export class ExhibitA {
     this.phase='idle';this.round=null;this.wonTime=0;this.lastCard='';
     this.cm.entities.person.inHutchins=false;
     this.hud.hidden=true;this.door.root.visible=false;this.contact.root.visible=true;
+    this.caughtOverlay.hidden = true;
+    this.completeOverlay.hidden = true;
     document.body.classList.remove('in-hutchins');
   }
   get inside(){return this.phase==='floor';}
@@ -81,7 +84,7 @@ export class ExhibitA {
         this.cm.resetInput();document.body.classList.remove('in-hutchins');
       }
     } else if(this.phase==='handoff'){
-      this.phase='won';this.wonTime=7;
+      this.phase='won';this.wonTime=COMPLETE_DURATION;
     }
     return true;
   }
@@ -110,10 +113,16 @@ export class ExhibitA {
         marker.banner.updateMatrixWorld();
       }
     }
-    const hidden=paused || this.intro.active || (this.phase==='idle' && (!this.eligible() || distance(p,QUAD)>13));
+    const caught = this.inside ? this.round.caught : 0;
+    this.caughtOverlay.hidden = paused || !caught;
+    if (caught) this.caughtOverlay.style.setProperty('--caught-delay', `${caught - CAUGHT_DURATION}s`);
+    const complete = this.phase === 'won';
+    this.completeOverlay.hidden = paused || !complete;
+    if (complete) this.completeOverlay.style.setProperty('--complete-delay', `${this.wonTime - COMPLETE_DURATION}s`);
+    const hidden=paused || caught || complete || this.intro.active || (this.phase==='idle' && (!this.eligible() || distance(p,QUAD)>13));
     this.hud.hidden=hidden;
     if(hidden)return;
-    const card=this.inside ? this.round.caught ? 'caught' : this.round.carrying ? 'escape' : 'find' : this.phase;
+    const card=this.inside ? this.round.carrying ? 'escape' : 'find' : this.phase;
     if(this.lastCard!==card){
       this.lastCard=card;
       const [place,title,tip]=copy[card];
@@ -125,9 +134,7 @@ export class ExhibitA {
     const action=this.prompt();
     this.actionButton.hidden=!action;
     if(action && this.actionButton.textContent!==action)this.actionButton.textContent=action;
-    this.quitButton.hidden=this.phase==='idle' || this.phase==='won';
-    this.alertLabel.hidden = !this.inside;
-    if (this.inside) this.meter.value = this.round.alert;
+    this.quitButton.hidden=this.phase==='idle';
   }
   dispose(){this.reset();this.intro.skip.onclick=null;this.actionButton.onclick=this.quitButton.onclick=null;disposeScene(this.contact.root);disposeScene(this.door.root);if(this.floor)disposeScene(this.floor.scene);}
 }

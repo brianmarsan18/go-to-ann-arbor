@@ -30,12 +30,12 @@ The detail budget belongs on a recognizable Quad approach, one legible interior 
 3. **Case the room.** The player can watch the lecturer turn between the projection screen and mock jury. A second professor paces the corridor. Their facing and visible areas communicate when it is safe to move.
 4. **Take the envelope.** The player follows the corridor, uses benches and walls to break line of sight, and interacts with the maize envelope at the evidence table.
 5. **Escape.** The patrol timing changes while the player carries the envelope. Return to the corridor entrance and exit to the Quad.
-6. **Handoff.** Meet the teammate at the start marker. The envelope opens to reveal “It depends.” The mission completes and returns control to free roam.
+6. **Handoff.** Meet the teammate at the start marker. A mission-complete animation opens the maize envelope and reveals “It depends.” before fading back to free roam.
 
 ## Core mechanics
 
 - **Stealth:** faculty use directional fields of view. Walls and high-backed benches block vision. The visible cone and detection check should use the same obstruction rules.
-- **Detection:** time spent in view raises an alert meter. Breaking sight drains it. A full meter triggers a short “Objection sustained” fail beat and resets the attempt at the doorway.
+- **Detection:** entering a professor’s unobstructed field of view immediately triggers a short “Caught!” animation and resets the attempt at the doorway.
 - **Interaction:** contextual prompts handle starting, entering, taking the envelope, exiting, and handing it over. No weapon or combat system is part of this mission.
 - **Patrols:** the lecturer rotates between screen and jury; the second professor walks the corridor. Carrying the envelope alters pacing to make the return leg less predictable.
 - **Retry:** being spotted costs a few seconds and restarts the interior attempt. The briefing and exterior approach do not need to be repeated.
@@ -52,7 +52,7 @@ Dialogue should stay brief and readable. Suggested briefing: “Meet me back her
 ## Interface and feedback
 
 - A compact mission card names the current location and objective.
-- The interior alert meter communicates detection risk without obscuring the room.
+- Orange sightlines show where the player can be caught. The sightline that caught the player turns red during the restart animation.
 - Use clear, distinct markers: maize for mission entry and handoff, green for the interior route or safe objective zone.
 - Context prompts should reflect the current action and be available to keyboard, controller, and touch input where supported.
 - The player should be able to infer professor facing and patrol direction at a glance.
@@ -68,7 +68,7 @@ Dialogue should stay brief and readable. Suggested briefing: “Meet me back her
 
 ## Current implementation notes
 
-The active prototype already has a mission state flow for briefing, interior stealth, envelope pickup, escape, handoff, and completion; a corridor-and-classroom floor excerpt; two faculty sightlines; an alert meter; and a doorway retry. The layout and dimensions are game-authored, with Hutchins Hall’s public first-floor map used as a reference. See `Web/js/exhibit-a.js`, `Web/js/exhibit-a-floor.js`, and `Web/js/exhibit-a-scene.js` for the implementation.
+The active prototype has briefing, interior stealth, envelope pickup, escape, handoff, and completion. The corridor and classroom have two faculty sightlines, an animated caught screen, and a doorway retry. The layout and dimensions are game-authored, with Hutchins Hall’s public first-floor map used as a reference. See `Web/js/exhibit-a.js`, `Web/js/exhibit-a-floor.js`, and `Web/js/exhibit-a-scene.js` for the implementation.
 
 ## References
 

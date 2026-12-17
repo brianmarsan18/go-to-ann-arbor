@@ -70,10 +70,10 @@ function visionMesh(scene) {
   fill.frustumCulled = edge.frustumCulled = false;
   fill.add(edge);
   scene.add(fill);
-  return positions;
+  return { positions, fill, edge };
 }
 
-function setVision(positions, professor) {
+function setVision({ positions, fill, edge }, professor, caught) {
   positions.setXYZ(0, professor.x, 0.085, professor.z);
   for (let i = 0; i <= SIGHT_SEGMENTS; i++) {
     const angle = professor.yaw + professor.half * (2 * i / SIGHT_SEGMENTS - 1);
@@ -81,6 +81,8 @@ function setVision(positions, professor) {
     positions.setXYZ(i + 1, professor.x + Math.sin(angle) * reach, 0.085, professor.z + Math.cos(angle) * reach);
   }
   positions.needsUpdate = true;
+  fill.material.color.setHex(caught ? 0xe63533 : 0xdb8738);
+  edge.material.color.setHex(caught ? 0xffa293 : 0xffcc86);
 }
 
 // Tile grain and mortar in metres so long walls keep the same scale as short returns.
@@ -226,7 +228,7 @@ export function makeFloor(view) {
     professors(s).forEach((p,i)=>{
       faculty[i].update(dt,p.x,p.z,p.yaw,flatFloor);
       crowd.add(faculty[i]);
-      setVision(fields[i],p);
+      setVision(fields[i], p, s.caughtBy === i);
     });
     crowd.end();
     file.visible=seal.visible=!s.carrying; exitRing.visible=s.carrying;

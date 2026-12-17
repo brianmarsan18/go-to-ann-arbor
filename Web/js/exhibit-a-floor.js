@@ -7,6 +7,7 @@ export const QUAD = { x: 695, z: 618.6 };
 export const HALL = { x: 693.8, z: 641 };
 export const ENTRY = { x: 10.3, z: 3.6 };
 export const FILE = { x: -8.1, z: -8.65 };
+export const CAUGHT_DURATION = 1.1;
 
 export const walls = [
   [-10.2, -10.1, 1.2, -9.8], [-10.2, -10, -9.9, 5.4],
@@ -39,7 +40,7 @@ export function sightDistance(prof, angle, obstacles = solids) {
 }
 
 export function newRound() {
-  return { player:{...ENTRY, heading:-Math.PI/2, speed:0, position:{y:0}, verticalVel:0, grounded:true}, time:0, pace:0, alert:0, caught:0, carrying:false, moving:false };
+  return { player:{...ENTRY, heading:-Math.PI/2, speed:0, position:{y:0}, verticalVel:0, grounded:true}, time:0, pace:0, caught:0, caughtBy:-1, carrying:false };
 }
 export function professors(round) {
   const t = round.time;
@@ -69,12 +70,14 @@ export function stepRound(s,dt,keys) {
   if (canStand(p.x + dx, p.z)) p.x += dx;
   if (canStand(p.x, p.z + dz)) p.z += dz;
   if (p.x === previousX && p.z === previousZ) p.speed = 0;
-  const seen = professors(s).some(prof => {
+  s.caughtBy = professors(s).findIndex(prof => {
     const x=p.x-prof.x, z=p.z-prof.z, dist=Math.hypot(x,z), angle=Math.atan2(x,z);
     return Math.cos(angle-prof.yaw) >= Math.cos(prof.half) && dist <= sightDistance(prof,angle);
   });
-  s.alert = Math.max(0, Math.min(1,s.alert + dt*(seen ? 0.83 : -1.05)));
-  if (s.alert >= 1) { s.caught = 1.25; s.moving=false; }
+  if (s.caughtBy >= 0) {
+    s.caught = CAUGHT_DURATION;
+    p.speed = 0;
+  }
 }
 export function floorAction(s) {
   if (s.caught) return '';
